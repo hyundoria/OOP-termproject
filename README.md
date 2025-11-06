@@ -1,10 +1,8 @@
 # OPP-termproject Team 9
 
-How to run:
+## How to run
 g++ -std=c++17 -o termp termp.cpp
 ./termp 파일이름
 
-Memo:
-보고서 PDF 제출
-테스트 케이스
-소스코드 구현도 확인
+## Memo
+보고서 PDF 제출, 테스트 케이스, 소스코드 구현도 확인
