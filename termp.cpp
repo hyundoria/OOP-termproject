@@ -50,8 +50,6 @@ const unsigned char OF = 0x09;
 
 class VMContext;
 
-// 1. Instruction (명령어) 인터페이스 (추상 기본 클래스)
-
 class Instruction {
     public:
         unsigned char src;
@@ -66,7 +64,6 @@ class Instruction {
         virtual ~Instruction() {}
     };
 
-// 2. VMContext (가상 머신 상태) 클래스
 class VMContext {
 public:
 
@@ -91,7 +88,7 @@ unsigned char r0, r1, r2, pc, sp, bp, zf, cf, of;
         }
     }
 
-    // 헬퍼: 레지스터 ID로 값 읽기
+    // 레지스터 ID로 값 읽기
     unsigned char getRegisterValue(unsigned char reg) {
 
         switch (reg) {
@@ -108,6 +105,7 @@ unsigned char r0, r1, r2, pc, sp, bp, zf, cf, of;
         return 0;
     }
 
+    // 레지스터 값 설정
     void setRegisterValue(uint8_t regID, uint8_t value) {
         switch (regID) {
             case R0: r0 = value; break;
@@ -125,7 +123,7 @@ unsigned char r0, r1, r2, pc, sp, bp, zf, cf, of;
     }
 
 
-    // 헬퍼: 피연산자가 레지스터인지 값(Value)인지 Flag에 따라 반환 [cite: 57-62]
+    // 피연산자가 레지스터인지 값(Value)인지 Flag에 따라 반환
     unsigned char getValue(unsigned char operand, unsigned char flagType) {
         // flagType 0 = Register, 1 = Value
         if (flagType == 0) { // 레지스터
@@ -141,23 +139,17 @@ unsigned char r0, r1, r2, pc, sp, bp, zf, cf, of;
 
 };
 
-// 3. 실제 명령어 구현 (Command Pattern의 ConcreteCommand)
-// --- opPRINT ---
+// 실제 명령어 구현
 class opPRINT : public Instruction {
 public:
     // 부모 생성자 호출
     opPRINT(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
 
-    // PRINT 명령어의 실제 동작 [cite: 123]
     virtual void execute(VMContext& c) override {
-        // 명세서: PRINT [REG|VAL] [cite: 42]
-        // Flag 10: 단일 Register [cite: 60]
-        // Flag 11: 단일 Value [cite: 61]
         
         unsigned char valueToPrint = 0;
 
         if (flag == 0b10) { // 2 (단일 Register)
-            // 단일 Operand는 Dest 필드를 사용하는 것으로 가정 (명세서에 불명확)
             valueToPrint = c.getRegisterValue(dest); 
         } else if (flag == 0b11) { // 3 (단일 Value)
             valueToPrint = dest; // 값 자체
@@ -168,7 +160,7 @@ public:
         // C++은 unsigned char를 숫자가 아닌 '문자'로 출력하려 하므로 (int)로 캐스팅
         std::cout << (int)valueToPrint << std::endl;
 
-        // 중요: PC를 1 증가시켜 다음 명령어를 가리키게 함
+        // PC를 1 증가시켜 다음 명령어
         c.pc++;
     }
 };
@@ -183,16 +175,10 @@ public:
         unsigned char dest   = (command & DEST_MASK);
 
 
-        // Opcode에 따라 적절한 명령어 객체 생성 (Command Pattern)
+        // Opcode에 따라 적절한 명령어 객체 생성
         switch (opcode) {
-            // case OPCODE_MOV:
-            //     return new opMOV(src, dest, flag);
-            // case OPCODE_ADD:
-            //     return new opADD(src, dest, flag);
             
             case OPCODE_PRINT: // 0x0B (PRINT)
-                // opPRINT는 src, dest가 필요 없지만, 파싱은 동일하게 함
-                // flag에 따라 src/dest 중 뭘 쓸지 opPRINT::execute에서 결정
                 return new opPRINT(src, dest, flag); 
             
             // ... (다른 명령어들) ...
@@ -203,9 +189,9 @@ public:
         }
     }
 
-    // .bin 파일 로드 [cite: 97]
+    // .bin 파일 로드
     void VMContext::loadCode(const std::string& filename) {
-        // 1. 파일을 바이너리 읽기 모드로 엽니다.
+        // 파일을 바이너리 읽기 모드로
         std::ifstream file(filename, std::ios::binary | std::ios::in);
 
         if (!file.is_open()) {
@@ -213,10 +199,10 @@ public:
         }
 
         uint32_t command;
-        // 2. 파일 끝까지 4바이트(32비트)씩 읽습니다.
+        // 파일 끝까지 4바이트(32비트)씩 읽는다.
         while (file.read(reinterpret_cast<char*>(&command), sizeof(command))) {
-            // 3. 32비트 명령어를 파싱하여 객체로 만듭니다.
-
+            
+            // 빅엔디안으로 변환 후 32비트 명령어를 파싱하여 객체로 만듭니다.
             command = swap_endian(command);
             Instruction* inst = parseInstruction(command);
             if (inst) {
@@ -231,7 +217,7 @@ public:
         file.close();
     }
 
-     // 코드 실행 (CPU 루프) [cite: 98]
+     // 코드 실행
     void VMContext::runCode() {
         // pc(Program Counter)가 코드의 끝에 도달할 때까지 반복
         while (pc < code.size()) {
@@ -245,7 +231,7 @@ public:
 
 int main(int argc, char* argv[]) {
 
-    // 1. 파일 이름 입력 확인 (순서도 참고 [cite: 16, 21, 22])
+    // 1. 파일 이름 입력 확인
     if (argc < 2) {
         std::cerr << "오류: 파일이 입력되지 않았음" << std::endl;
         std::cerr << "사용법: " << argv[0] << " <filename.bin>" << std::endl;
@@ -260,7 +246,7 @@ int main(int argc, char* argv[]) {
         // 3. 코드 로드 (파일 읽기 및 명령어 파싱)
         myVM.loadCode(filename);
 
-        // 4. 코드 실행 (CPU 루프 시작) [cite: 18]
+        // 4. 코드 실행
         myVM.runCode();
 
     } catch (const std::exception& e) {
@@ -268,5 +254,5 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    return 0; // 종료 [cite: 20]
+    return 0;
 }
