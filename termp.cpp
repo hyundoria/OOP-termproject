@@ -15,11 +15,14 @@ uint32_t swap_endian(uint32_t val) {
     return b0 | b1 | b2 | b3;
 }
 
-// [ Opcode(6) | Flag(2) | Reserved(8) | Source(8) | Dest(8) ]
+// [ Opcode(6) | Flag(2) | Reserved(8) | Source(8) | Dest(8) ] 
 const uint32_t OPCODE_SHIFT = 26;
 const uint32_t OPCODE_MASK  = 0xFC000000;
 const uint32_t FLAG_SHIFT   = 24;
 const uint32_t FLAG_MASK    = 0x03000000;
+//reserved에 대한 부분이 없어 추가했습니다. - 장윤상
+const uint32_t RESERVED_SHIFT = 16;
+const uint32_t RESERVED_MASK  = 0x00FF0000;
 const uint32_t SRC_SHIFT    = 8;
 const uint32_t SRC_MASK     = 0x0000FF00;
 const uint32_t DEST_MASK    = 0x000000FF;
@@ -62,7 +65,7 @@ class Instruction {
         virtual void execute(VMContext& c) = 0;
 
         virtual ~Instruction() {}
-    };
+};
 
 class VMContext {
 public:
@@ -77,7 +80,7 @@ unsigned char r0, r1, r2, pc, sp, bp, zf, cf, of;
     VMContext() : r0(0), r1(0), r2(0), pc(0), zf(0), cf(0), of(0), stack(256)
     {
         // 스택 포인터(sp)는 스택의 맨 끝을 가리키도록 초기화 (스택은 높은 주소 -> 낮은 주소)
-        sp = 255; 
+        sp = 0; 
         bp = 255;
     }
 
@@ -165,15 +168,187 @@ public:
     }
 };
 
+/*
+25.11.15 - 장윤상
+
+! 만약 뭔가를 수정해도 결과가 반영되지 않는다면 컴파일이 안된것으로 터미널에 아래 명령어를 입력하시고 다시 해보시길 바랍니다
+  g++ -std=c++17 termp.cpp -o termp
+
+! push pop 구현 완, 테스트케이스 3번까지 됩니다. 
+*/
+
+class opMOV : public Instruction {
+public:
+    opMOV(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
+
+    virtual void execute(VMContext& c) override {
+
+        switch (flag) {
+            case 0b00: { // Src=Register, Dest=Register
+                unsigned char srcVal  = c.getRegisterValue(src);
+                c.setRegisterValue(dest, srcVal);
+                break;
+            }
+
+            case 0b01: { // Dest=Register, Src=Immediate
+                c.setRegisterValue(dest, src);
+                break;
+            }
+
+            case 0b10:  // 단일 Register (dest만 의미)
+
+            case 0b11:  // 단일 Immediate
+                std::cerr << "MOV 오류: 단일 오퍼랜드 모드는 지원 안 함." << std::endl;
+                break;
+
+            default:
+                std::cerr << "MOV 오류: 잘못된 flag " << (int)flag << std::endl;
+        }
+
+        // 다음 명령어로 이동
+        c.pc++;
+    }
+};
+
+class opADD : public Instruction {
+public:
+    opADD(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
+
+    virtual void execute(VMContext& c) override {
+
+        unsigned char result = 0;
+
+        switch (flag) {
+            case 0b00: { // Register + Register
+                unsigned char a = c.getRegisterValue(dest);
+                unsigned char b = c.getRegisterValue(src);
+                result = a + b;
+                c.setRegisterValue(dest, result);
+                break;
+            }
+
+            case 0b01: { // Register + Immediate
+                unsigned char a = c.getRegisterValue(dest);
+                unsigned char b = src;
+                result = a + b;
+                c.setRegisterValue(dest, result);
+                break;
+            }
+
+            case 0b10: { // 단일 Register
+                unsigned char a = c.getRegisterValue(dest);
+                result = a + a;
+                c.setRegisterValue(dest, result);
+                break;
+            }
+
+            case 0b11: { // 단일 Immediate
+                unsigned char a = c.getRegisterValue(dest);
+                unsigned char b = dest;  // 단일 Immediate는 dest 저장 방식
+                result = a + b;
+                c.setRegisterValue(dest, result);
+                break;
+            }
+        }
+
+        // 플래그는 필요하면 여기서 설정 가능(ZF, CF 등)
+        c.pc++;
+    }
+};
+
+
+void push(VMContext& c, unsigned char value) {
+    if (c.sp + 1 >= c.stack.size()) {
+        std::cerr << "스택 오버플로우!\n";
+        return;
+    }
+
+    c.sp++;                 // SP = SP + 1 (top 이동)
+    c.stack[c.sp] = value;  // top 위치에 값 저장
+
+}
+
+unsigned char pop(VMContext& c) {
+    if (c.sp == 0) {
+        std::cerr << "스택 언더플로우!\n";
+        return 0;
+    }
+
+    unsigned char val = c.stack[c.sp];  // SP가 가리키는 값이 top
+    c.sp--;                              // POP 후 top 한 칸 줄임
+
+    return val;
+}
+
+
+class opPUSH : public Instruction {
+public:
+    opPUSH(unsigned char s, unsigned char d, unsigned char f)
+        : Instruction(s, d, f) {}
+
+    virtual void execute(VMContext& c) override {
+
+        unsigned char value = 0;
+
+        if (flag == 0b10) { // 2: 단일 Register (예: PUSH R0)
+            // dest 필드에서 *레지스터 ID*를 읽음
+            value = c.getRegisterValue(dest); 
+        }
+        else if (flag == 0b11) { // 3: 단일 Value (예: PUSH 5)
+            // dest 필드에서 *값 자체*를 읽음
+            value = dest; // <--- 'src'가 아니라 'dest' 였습니다.
+        }
+        else {
+            std::cerr << "PUSH 오류: 잘못된 flag " << (int)flag << ". (기대값: 2 또는 3)\n";
+            c.pc++;
+            return;
+        }
+
+        // [DEBUG] PUSH value=... 로그를 여기서 찍으면 정확합니다.
+        // std::cout << "[DEBUG] PUSH value=" << (int)value << " -> ...\n";
+
+        push(c, value); // 'stack' 배열에 value를 저장
+        c.pc++;
+    }
+};
+
+class opPOP : public Instruction {
+public:
+    opPOP(unsigned char s, unsigned char d, unsigned char f)
+        : Instruction(s, d, f) {}
+
+    virtual void execute(VMContext& c) override {
+
+        if (flag != 0b10) { // <--- ✅ 수정: '단일 Register' 플래그(2)인지 확인
+            std::cerr << "POP 오류: 잘못된 flag " << (int)flag << ". (기대값: 2)\n";
+            c.pc++;
+            return;
+        }
+
+        unsigned char value = pop(c);       // 스택 top 꺼냄
+        c.setRegisterValue(dest, value);    // 'dest' 레지스터에 저장
+
+        c.pc++;
+    }
+};
 
     // 32비트 명령어를 파싱하여 Instruction 객체를 생성하는 함수
     Instruction* VMContext::parseInstruction(uint32_t command) {
         // 비트 연산으로 각 부분 추출 
         unsigned char opcode = (command & OPCODE_MASK) >> OPCODE_SHIFT;
         unsigned char flag   = (command & FLAG_MASK)   >> FLAG_SHIFT;
+        unsigned char reserved = (command & RESERVED_MASK) >> RESERVED_SHIFT;
         unsigned char src    = (command & SRC_MASK)    >> SRC_SHIFT;
         unsigned char dest   = (command & DEST_MASK);
 
+
+            std::cout << "CMD HEX: " << std::hex << command
+              << " OPCODE=" << (int)opcode
+              << " FLAG="   << (int)flag
+              << " RSV="    << (int)reserved
+              << " SRC="    << (int)src
+              << " DEST="   << (int)dest << std::endl;
+        
 
         // Opcode에 따라 적절한 명령어 객체 생성
         switch (opcode) {
@@ -182,7 +357,20 @@ public:
                 return new opPRINT(src, dest, flag); 
             
             // ... (다른 명령어들) ...
+            
+            //25.11.14(금) - 장윤상, OPCODE_ADD 추가 
+            case OPCODE_MOV:
+                return new opMOV(src, dest, flag);
 
+            case OPCODE_ADD:
+                return new opADD(src, dest, flag);
+            
+            case OPCODE_POP:
+                return new opPOP(src, dest, flag);
+            
+            case OPCODE_PUSH:
+                return new opPUSH(src, dest, flag);
+                
             default:
                 std::cerr << "경고: 알 수 없는 Opcode " << std::hex << (int)opcode << std::endl;
                 return nullptr; // 알 수 없는 명령어는 무시
