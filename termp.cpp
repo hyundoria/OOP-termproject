@@ -205,7 +205,8 @@ public:
         }
 
         // C++은 unsigned char를 숫자가 아닌 '문자'로 출력하려 하므로 (int)로 캐스팅
-        std::cout << (int)valueToPrint << std::endl;
+        // 25.11.16 이윤석 - 결과값이 16진수로 출력돼서 10진수로 출력되도록 수정
+        std::cout << std::dec << (int)valueToPrint << std::endl;
 
         // PC를 1 증가시켜 다음 명령어
         c.pc++;
@@ -397,8 +398,7 @@ public:
     }
 };
 
-// 25.11.16(일) - 이윤석 SUB, MUL, CMP 추가
-
+// 25.11.16 이윤석 - SUB, MUL, CMP, BE 추가
 class opSUB : public Instruction
 {
 public:
@@ -453,7 +453,7 @@ public:
 class opMUL : public Instruction
 {
 public:
-    opMUL(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}  
+    opMUL(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
     virtual void execute(VMContext &c) override
     {
         unsigned char result = 0;
@@ -506,20 +506,146 @@ public:
     opCMP(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
     virtual void execute(VMContext &c) override
     {
-        unsigned char val1 = c.getValue(dest, (flag >> 1) & 0b1);
-        unsigned char val2 = c.getValue(src, flag & 0b1);
-        // 비교 결과에 따라 ZF 설정
-        if (val1 == val2)
+        c.zf = 0;
+        c.cf = 0;
+        c.of = 0;
+
+        // Read left operand (dest) - must be a register
+        unsigned char left = c.getRegisterValue(dest);
+
+        // Read right operand (src) - determine using flag
+        unsigned char right = 0;
+        if (flag == 0b00)
         {
-            c.zf = 1;
+            right = c.getRegisterValue(src);
+        }
+        else if (flag == 0b01)
+        {
+            right = src;
         }
         else
         {
-            c.zf = 0;
+            if (flag == 0b10) // single register
+            {
+                right = 0; // compare dest with 0
+            }
+            else // 0b11 single value
+            {
+                right = dest;
+                left = 0;
+            }
+        }
+        int res = (int)left - (int)right;
+
+        if (res == 0)
+        {
+            c.zf = 1;
+        }
+        else if (res > 0)
+        {
+            c.cf = 1;
+        }
+        else
+        {
+            c.of = 1;
         }
         c.pc++;
     }
 };
+
+class opBE : public Instruction
+{
+public:
+    opBE(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
+    virtual void execute(VMContext &c) override
+    {
+        unsigned char target = 0;
+        if (flag == 0b10)
+        {
+            // single register operand
+            target = c.getRegisterValue(dest);
+        }
+        else if (flag == 0b11)
+        {
+            // single immediate operand
+            target = dest;
+        }
+        else
+        {
+            std::cerr << "BE warning: unexpected flag " << std::bitset<2>(flag) << " - treating dest as immediate\n";
+            target = dest;
+        }
+
+        if (c.zf == 1)
+        {
+            c.pc = target;
+        }
+        else
+        {
+            c.pc++;
+        }
+    }
+};
+
+class opBNE : public Instruction
+{
+public:
+    opBNE(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
+    virtual void execute(VMContext &c) override
+    {
+        unsigned char target = 0;
+        if (flag == 0b10)
+        {
+            target = c.getRegisterValue(dest);
+        }
+        else if (flag == 0b11)
+        {
+            target = dest;
+        }
+        else
+        {
+            std::cerr << "BNE warning: unexpected flag " << std::bitset<2>(flag) << " - treating dest as immediate\n";
+            target = dest;
+        }
+
+        if (c.zf == 0)
+        {
+            c.pc = target;
+        }
+        else
+        {
+            c.pc++;
+        }
+    }
+};
+
+// 25.11.16 이윤석 - opcode를 6비트, flag를 2비트로 출력하도록 수정 + opName 함수 추가
+const char *opName(unsigned char op)
+{
+    if (op == OPCODE_MOV)
+        return "MOV";
+    if (op == OPCODE_ADD)
+        return "ADD";
+    if (op == OPCODE_SUB)
+        return "SUB";
+    if (op == OPCODE_MUL)
+        return "MUL";
+    if (op == OPCODE_CMP)
+        return "CMP";
+    if (op == OPCODE_PUSH)
+        return "PUSH";
+    if (op == OPCODE_POP)
+        return "POP";
+    if (op == OPCODE_JMP)
+        return "JMP";
+    if (op == OPCODE_BE)
+        return "BE";
+    if (op == OPCODE_BNE)
+        return "BNE";
+    if (op == OPCODE_PRINT)
+        return "PRINT";
+    return "UNKNOWN";
+}
 
 // 32비트 명령어를 파싱하여 Instruction 객체를 생성하는 함수
 Instruction *VMContext::parseInstruction(uint32_t command)
@@ -532,8 +658,9 @@ Instruction *VMContext::parseInstruction(uint32_t command)
     unsigned char dest = (command & DEST_MASK);
 
     std::cout << "CMD HEX: " << std::hex << command
-              << " OPCODE=" << (int)opcode
-              << " FLAG=" << (int)flag
+              << " OPCODE=" << std::bitset<6>(opcode)
+              << " [" << opName(opcode) << "]"
+              << " FLAG=" << std::bitset<2>(flag)
               << " RSV=" << (int)reserved
               << " SRC=" << (int)src
               << " DEST=" << (int)dest << std::endl;
@@ -560,13 +687,17 @@ Instruction *VMContext::parseInstruction(uint32_t command)
     case OPCODE_PUSH:
         return new opPUSH(src, dest, flag);
 
-    // 25.11.16(일) - 이윤석 SUB, MUL, CMP 추가
+    // 25.11.16(일) - 이윤석 SUB, MUL, CMP, BE, BNE 추가
     case OPCODE_SUB:
         return new opSUB(src, dest, flag);
     case OPCODE_MUL:
         return new opMUL(src, dest, flag);
     case OPCODE_CMP:
         return new opCMP(src, dest, flag);
+    case OPCODE_BE:
+        return new opBE(src, dest, flag);
+    case OPCODE_BNE:
+        return new opBNE(src, dest, flag);
 
     default:
         std::cerr << "경고: 알 수 없는 Opcode " << std::hex << (int)opcode << std::endl;
