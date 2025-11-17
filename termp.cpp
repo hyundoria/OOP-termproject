@@ -6,7 +6,7 @@
 #include <vector>    // std::vector
 #include <stdexcept> // std::runtime_error
 #include <algorithm> // for std::reverse if using C++23, or use byte swap intrinsic
-#include <bitset> // 오류나서 추가했습니다.
+
 uint32_t swap_endian(uint32_t val)
 {
     uint32_t b0 = (val & 0x000000FF) << 24;
@@ -174,76 +174,6 @@ public:
         }
     }
 
-    void push(unsigned char value)
-    {
-        if (sp + 1 >= stack.size())
-        {
-            std::cerr << "스택 오버플로우!\n";
-            return;
-        }
-
-        sp++;                // SP = SP + 1 (top 이동)
-        stack[sp] = value; // top 위치에 값 저장
-    }
-
-    unsigned char pop()
-    {
-        if (sp == 0)
-        {
-            std::cerr << "스택 언더플로우!\n";
-            return 0;
-        }
-
-        unsigned char val = stack[sp]; // SP가 가리키는 값이 top
-        sp--;                                // POP 후 top 한 칸 줄임
-
-        return val;
-    }
-
-    void setFlagADD(unsigned char a, unsigned char b, int result) // cf 판단 위해 int 타입으로 flag 결정
-    {
-        zf = of = cf = 0; // 플래그 초기화
-
-        zf = ((unsigned char)result == 0);             
-        cf = (result > 255);    // int타입 result가 256 이상이면 cf = 1 (cf 는 unsigned 연산에서 carry flag)
-        int8_t signedA = a;
-        int8_t signedB = b;
-        int8_t signedResult = result;
-        of = ((signedA >= 0 && signedB >= 0 && signedResult < 0) || // 덧셈에서의 오버플로우 발생 조건
-            (signedA < 0 && signedB < 0 && signedResult >= 0)); // 조건 만족시 of = 1
-    }
-
-    void setFlagSUB(unsigned char a, unsigned char b, int result) // cf 판단 위해 int 타입으로 flag 결정
-    {
-        zf = of = cf = 0; // 플래그 초기화
-
-        zf = ((unsigned char)result == 0);
-        cf = (a < b);         // 이 경우 result가 음수가 나오는데 unsigned로 저장해야하므로 cf = 1로 설정
-        int8_t signedA = a;
-        int8_t signedB = b;
-        int8_t signedResult = result;
-        of = ((signedA >= 0 && signedB < 0 && signedResult < 0) || // 뺄셈에서의 오버플로우 발생 조건
-            (signedA < 0 && signedB >= 0 && signedResult >= 0)); // 조건 만족시 of = 1
-    }                                                     
-
-    void setFlagMUL(unsigned char a, unsigned char b, int result) // cf 판단 위해 int 타입으로 flag 결정
-    {
-        zf = of = cf = 0; // 플래그 초기화
-
-        zf = ((unsigned char)result == 0);
-        cf = (result > 255);   // result가 255보다 크면 8비트보다 상위 비트는 잘리므로 cf = 1
-        of = (cf == 1);        // 곱셈에서 오버플로우는 of는 cf와 동일조건 8비트를 넘어서면 of = 1
-    }                          
-
-    void setFlagCMP(unsigned char a, unsigned char b, int result)
-    {
-        zf = of = cf = 0; // 플래그 초기화
-
-        if (result == 0) zf = 1;
-        else if (result > 0) cf = 1;
-        else of = 1;
-    }
-
     Instruction *parseInstruction(uint32_t command);
     void loadCode(const std::string &filename);
     void runCode();
@@ -338,17 +268,16 @@ public:
     virtual void execute(VMContext &c) override
     {
 
-        int result = 0; // cf, of 설정하기 위해 int 타입으로 변경
+        unsigned char result = 0;
 
-        switch (flag) 
+        switch (flag)
         {
         case 0b00:
         { // Register + Register
             unsigned char a = c.getRegisterValue(dest);
             unsigned char b = c.getRegisterValue(src);
             result = a + b;
-            c.setRegisterValue(dest, (unsigned char)result);
-            c.setFlagADD(a, b, result);
+            c.setRegisterValue(dest, result);
             break;
         }
 
@@ -357,8 +286,7 @@ public:
             unsigned char a = c.getRegisterValue(dest);
             unsigned char b = src;
             result = a + b;
-            c.setRegisterValue(dest, (unsigned char)result);
-            c.setFlagADD(a, b, result);
+            c.setRegisterValue(dest, result);
             break;
         }
 
@@ -366,8 +294,7 @@ public:
         { // 단일 Register
             unsigned char a = c.getRegisterValue(dest);
             result = a + a;
-            c.setRegisterValue(dest, (unsigned char)result);
-            c.setFlagADD(a, a, result);
+            c.setRegisterValue(dest, result);
             break;
         }
 
@@ -376,8 +303,7 @@ public:
             unsigned char a = c.getRegisterValue(dest);
             unsigned char b = dest; // 단일 Immediate는 dest 저장 방식
             result = a + b;
-            c.setRegisterValue(dest, (unsigned char)result);
-            c.setFlagADD(a, b, result);
+            c.setRegisterValue(dest, result);
             break;
         }
         }
@@ -386,6 +312,32 @@ public:
         c.pc++;
     }
 };
+
+void push(VMContext &c, unsigned char value)
+{
+    if (c.sp + 1 >= c.stack.size())
+    {
+        std::cerr << "스택 오버플로우!\n";
+        return;
+    }
+
+    c.sp++;                // SP = SP + 1 (top 이동)
+    c.stack[c.sp] = value; // top 위치에 값 저장
+}
+
+unsigned char pop(VMContext &c)
+{
+    if (c.sp == 0)
+    {
+        std::cerr << "스택 언더플로우!\n";
+        return 0;
+    }
+
+    unsigned char val = c.stack[c.sp]; // SP가 가리키는 값이 top
+    c.sp--;                            // POP 후 top 한 칸 줄임
+
+    return val;
+}
 
 class opPUSH : public Instruction
 {
@@ -418,7 +370,7 @@ public:
         // [DEBUG] PUSH value=... 로그를 여기서 찍으면 정확합니다.
         // std::cout << "[DEBUG] PUSH value=" << (int)value << " -> ...\n";
 
-        c.push(value); // 'stack' 배열에 value를 저장
+        push(c, value); // 'stack' 배열에 value를 저장
         c.pc++;
     }
 };
@@ -439,7 +391,7 @@ public:
             return;
         }
 
-        unsigned char value = c.pop();    // 스택 top 꺼냄
+        unsigned char value = pop(c);    // 스택 top 꺼냄
         c.setRegisterValue(dest, value); // 'dest' 레지스터에 저장
 
         c.pc++;
@@ -454,7 +406,7 @@ public:
 
     virtual void execute(VMContext &c) override
     {
-        int result = 0;
+        unsigned char result = 0;
 
         switch (flag)
         {
@@ -463,8 +415,7 @@ public:
             unsigned char a = c.getRegisterValue(dest);
             unsigned char b = c.getRegisterValue(src);
             result = a - b;
-            c.setRegisterValue(dest, (unsigned char)result);
-            c.setFlagSUB(a, b, result);
+            c.setRegisterValue(dest, result);
             break;
         }
 
@@ -473,8 +424,7 @@ public:
             unsigned char a = c.getRegisterValue(dest);
             unsigned char b = src;
             result = a - b;
-            c.setRegisterValue(dest, (unsigned char)result);
-            c.setFlagSUB(a, b, result);
+            c.setRegisterValue(dest, result);
             break;
         }
 
@@ -482,8 +432,7 @@ public:
         { // 단일 Register
             unsigned char a = c.getRegisterValue(dest);
             result = a - a;
-            c.setRegisterValue(dest, (unsigned char)result);
-            c.setFlagSUB(a, a, result);
+            c.setRegisterValue(dest, result);
             break;
         }
 
@@ -492,8 +441,7 @@ public:
             unsigned char a = c.getRegisterValue(dest);
             unsigned char b = dest; // 단일 Immediate는 dest 저장 방식
             result = a - b;
-            c.setRegisterValue(dest, (unsigned char)result);
-            c.setFlagSUB(a, b, result);
+            c.setRegisterValue(dest, result);
             break;
         }
         }
@@ -508,7 +456,7 @@ public:
     opMUL(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
     virtual void execute(VMContext &c) override
     {
-        int result = 0;
+        unsigned char result = 0;
 
         switch (flag)
         {
@@ -517,8 +465,7 @@ public:
             unsigned char a = c.getRegisterValue(dest);
             unsigned char b = c.getRegisterValue(src);
             result = a * b;
-            c.setRegisterValue(dest, (unsigned char)result);
-            c.setFlagMUL(a, b, result);
+            c.setRegisterValue(dest, result);
             break;
         }
 
@@ -527,8 +474,7 @@ public:
             unsigned char a = c.getRegisterValue(dest);
             unsigned char b = src;
             result = a * b;
-            c.setRegisterValue(dest, (unsigned char)result);
-            c.setFlagMUL(a, b, result);
+            c.setRegisterValue(dest, result);
             break;
         }
 
@@ -536,8 +482,7 @@ public:
         { // 단일 Register
             unsigned char a = c.getRegisterValue(dest);
             result = a * a;
-            c.setRegisterValue(dest, (unsigned char)result);
-            c.setFlagMUL(a, a, result);
+            c.setRegisterValue(dest, result);
             break;
         }
 
@@ -546,12 +491,11 @@ public:
             unsigned char a = c.getRegisterValue(dest);
             unsigned char b = dest; // 단일 Immediate는 dest 저장 방식
             result = a * b;
-            c.setRegisterValue(dest, (unsigned char)result);
-            c.setFlagMUL(a, b, result);
+            c.setRegisterValue(dest, result);
             break;
         }
         }
-        
+
         c.pc++;
     }
 };
@@ -562,6 +506,10 @@ public:
     opCMP(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
     virtual void execute(VMContext &c) override
     {
+        c.zf = 0;
+        c.cf = 0;
+        c.of = 0;
+
         // Read left operand (dest) - must be a register
         unsigned char left = c.getRegisterValue(dest);
 
@@ -587,9 +535,20 @@ public:
                 left = 0;
             }
         }
-        int result = (int)left - (int)right;
-        c.setFlagCMP(left, right, result);
-       
+        int res = (int)left - (int)right;
+
+        if (res == 0)
+        {
+            c.zf = 1;
+        }
+        else if (res > 0)
+        {
+            c.cf = 1;
+        }
+        else
+        {
+            c.of = 1;
+        }
         c.pc++;
     }
 };
@@ -657,31 +616,6 @@ public:
         {
             c.pc++;
         }
-    }
-};
-
-class opJMP : public Instruction
-{
-public:
-    opJMP(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
-    virtual void execute(VMContext& c) override
-    {
-        unsigned char target = 0;
-        if (flag == 0b10)
-        {
-            target = c.getRegisterValue(dest);
-        }
-        else if (flag == 0b11)
-        {
-            target = dest;
-        }
-        else
-        {
-            std::cerr << "JMP warning: unexpected flag " << std::bitset<2>(flag) << " - treating dest as immediate\n";
-            target = dest; // flag가 잘못되더라도 경고후 dest를 target으로 pc 변경
-        }
-
-        c.pc = target;
     }
 };
 
@@ -764,9 +698,6 @@ Instruction *VMContext::parseInstruction(uint32_t command)
         return new opBE(src, dest, flag);
     case OPCODE_BNE:
         return new opBNE(src, dest, flag);
-
-    case OPCODE_JMP:
-        return new opJMP(src, dest, flag);
 
     default:
         std::cerr << "경고: 알 수 없는 Opcode " << std::hex << (int)opcode << std::endl;
