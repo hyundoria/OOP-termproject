@@ -82,7 +82,7 @@ public:
     VMContext() : r0(0), r1(0), r2(0), pc(0), zf(0), cf(0), of(0), stack(256)
     {
         // 스택 포인터(sp)는 스택의 맨 끝을 가리키도록 초기화 (스택은 높은 주소 -> 낮은 주소)
-        sp = 0;
+        sp = 255;
         bp = 255;
     }
 
@@ -176,28 +176,31 @@ public:
 
     void push(unsigned char value)
     {
-        if (sp + 1 >= stack.size())
+        // 0번지까지 꽉 찼다면 오버플로우
+        if (sp == 0)
         {
             std::cerr << "스택 오버플로우!\n";
             return;
         }
 
-        sp++;                // SP = SP + 1 (top 이동)
-        stack[sp] = value; // top 위치에 값 저장
+        stack[sp] = value; // 1. 현재 sp 위치(예: 255)에 값 저장
+        sp--;              // 2. sp를 다음 칸(예: 254)으로 이동 (감소)
+        
+        // [DEBUG]
+        // std::cout << "[DEBUG] PUSH " << (int)value << " at " << (int)(sp+1) << "\n";
     }
 
     unsigned char pop()
     {
-        if (sp == 0)
+        // sp가 255라면 스택이 비어있는 상태 (초기 상태로 돌아옴)
+        if (sp == 255)
         {
             std::cerr << "스택 언더플로우!\n";
             return 0;
         }
 
-        unsigned char val = stack[sp]; // SP가 가리키는 값이 top
-        sp--;                                // POP 후 top 한 칸 줄임
-
-        return val;
+        sp++;              // 1. sp를 데이터가 있는 곳(예: 255)으로 되돌림 (증가)
+        return stack[sp];  // 2. 그 위치의 값을 반환
     }
 
     void setFlagADD(unsigned char a, unsigned char b, int result) // cf 판단 위해 int 타입으로 flag 결정
