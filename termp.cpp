@@ -60,9 +60,10 @@ public:
     unsigned char src;
     unsigned char dest;
     unsigned char flag;
+    unsigned char res;
 
     // 생성자: 파싱된 정보를 저장
-    Instruction(unsigned char s, unsigned char d, unsigned char f) : src(s), dest(d), flag(f) {}
+    Instruction(unsigned char s, unsigned char d, unsigned char f, unsigned char r ) : src(s), dest(d), flag(f), res(r) {}
 
     virtual void execute(VMContext &c) = 0;
 
@@ -183,8 +184,8 @@ public:
             return;
         }
 
-        stack[sp] = value; // 1. 현재 sp 위치(예: 255)에 값 저장
-        sp--;              // 2. sp를 다음 칸(예: 254)으로 이동 (감소)
+        stack[sp] = value; 
+        sp--;              
         
         // [DEBUG]
         // std::cout << "[DEBUG] PUSH " << (int)value << " at " << (int)(sp+1) << "\n";
@@ -199,8 +200,8 @@ public:
             return 0;
         }
 
-        sp++;              // 1. sp를 데이터가 있는 곳(예: 255)으로 되돌림 (증가)
-        return stack[sp];  // 2. 그 위치의 값을 반환
+        sp++;             
+        return stack[sp];  
     }
 
     void setFlagADD(unsigned char a, unsigned char b, int result) // cf 판단 위해 int 타입으로 flag 결정
@@ -257,7 +258,7 @@ class opPRINT : public Instruction
 {
 public:
     // 부모 생성자 호출
-    opPRINT(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
+    opPRINT(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : Instruction(s, d, f, r) {}
 
     virtual void execute(VMContext &c) override
     {
@@ -287,18 +288,18 @@ public:
 };
 
 /*
-25.11.15 - 장윤상
+25.11.18 - 장윤상
 
 ! 만약 뭔가를 수정해도 결과가 반영되지 않는다면 컴파일이 안된것으로 터미널에 아래 명령어를 입력하시고 다시 해보시길 바랍니다
   g++ -std=c++17 termp.cpp -o termp
 
-! push pop 구현 완, 테스트케이스 3번까지 됩니다.
+! sp값 255로 수정하여 pop push에 약간의 변화 있습니다. 테스트케이스는 잘 돌아갑니다.
 */
 
 class opMOV : public Instruction
 {
 public:
-    opMOV(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
+    opMOV(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : Instruction(s, d, f, r) {}
 
     virtual void execute(VMContext &c) override
     {
@@ -336,7 +337,7 @@ public:
 class opADD : public Instruction
 {
 public:
-    opADD(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
+    opADD(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : Instruction(s, d, f, r) {}
 
     virtual void execute(VMContext &c) override
     {
@@ -393,8 +394,8 @@ public:
 class opPUSH : public Instruction
 {
 public:
-    opPUSH(unsigned char s, unsigned char d, unsigned char f)
-        : Instruction(s, d, f) {}
+    opPUSH(unsigned char s, unsigned char d, unsigned char f, unsigned char r)
+        : Instruction(s, d, f, r) {}
 
     virtual void execute(VMContext &c) override
     {
@@ -429,8 +430,8 @@ public:
 class opPOP : public Instruction
 {
 public:
-    opPOP(unsigned char s, unsigned char d, unsigned char f)
-        : Instruction(s, d, f) {}
+    opPOP(unsigned char s, unsigned char d, unsigned char f, unsigned char r)
+        : Instruction(s, d, f, r) {}
 
     virtual void execute(VMContext &c) override
     {
@@ -453,7 +454,7 @@ public:
 class opSUB : public Instruction
 {
 public:
-    opSUB(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
+    opSUB(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : Instruction(s, d, f, r) {}
 
     virtual void execute(VMContext &c) override
     {
@@ -508,7 +509,7 @@ public:
 class opMUL : public Instruction
 {
 public:
-    opMUL(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
+    opMUL(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : Instruction(s, d, f, r) {}
     virtual void execute(VMContext &c) override
     {
         int result = 0;
@@ -562,7 +563,7 @@ public:
 class opCMP : public Instruction
 {
 public:
-    opCMP(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
+    opCMP(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : Instruction(s, d, f, r) {}
     virtual void execute(VMContext &c) override
     {
         // Read left operand (dest) - must be a register
@@ -600,7 +601,7 @@ public:
 class opBE : public Instruction
 {
 public:
-    opBE(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
+    opBE(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : Instruction(s, d, f, r) {}
     virtual void execute(VMContext &c) override
     {
         unsigned char target = 0;
@@ -634,7 +635,7 @@ public:
 class opBNE : public Instruction
 {
 public:
-    opBNE(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
+    opBNE(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : Instruction(s, d, f, r) {}
     virtual void execute(VMContext &c) override
     {
         unsigned char target = 0;
@@ -666,7 +667,7 @@ public:
 class opJMP : public Instruction
 {
 public:
-    opJMP(unsigned char s, unsigned char d, unsigned char f) : Instruction(s, d, f) {}
+    opJMP(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : Instruction(s, d, f, r) {}
     virtual void execute(VMContext& c) override
     {
         unsigned char target = 0;
@@ -722,7 +723,7 @@ Instruction *VMContext::parseInstruction(uint32_t command)
     // 비트 연산으로 각 부분 추출
     unsigned char opcode = (command & OPCODE_MASK) >> OPCODE_SHIFT;
     unsigned char flag = (command & FLAG_MASK) >> FLAG_SHIFT;
-    unsigned char reserved = (command & RESERVED_MASK) >> RESERVED_SHIFT;
+    unsigned char res = (command & RESERVED_MASK) >> RESERVED_SHIFT;
     unsigned char src = (command & SRC_MASK) >> SRC_SHIFT;
     unsigned char dest = (command & DEST_MASK);
 
@@ -730,7 +731,7 @@ Instruction *VMContext::parseInstruction(uint32_t command)
               << " OPCODE=" << std::bitset<6>(opcode)
               << " [" << opName(opcode) << "]"
               << " FLAG=" << std::bitset<2>(flag)
-              << " RSV=" << (int)reserved
+              << " RSV=" << (int)res
               << " SRC=" << (int)src
               << " DEST=" << (int)dest << std::endl;
 
@@ -739,37 +740,37 @@ Instruction *VMContext::parseInstruction(uint32_t command)
     {
 
     case OPCODE_PRINT: // 0x0B (PRINT)
-        return new opPRINT(src, dest, flag);
+        return new opPRINT(src, dest, flag, res);
 
     // ... (다른 명령어들) ...
 
     // 25.11.14(금) - 장윤상, OPCODE_ADD 추가
     case OPCODE_MOV:
-        return new opMOV(src, dest, flag);
+        return new opMOV(src, dest, flag, res);
 
     case OPCODE_ADD:
-        return new opADD(src, dest, flag);
+        return new opADD(src, dest, flag, res);
 
     case OPCODE_POP:
-        return new opPOP(src, dest, flag);
+        return new opPOP(src, dest, flag, res);
 
     case OPCODE_PUSH:
-        return new opPUSH(src, dest, flag);
+        return new opPUSH(src, dest, flag, res);
 
     // 25.11.16(일) - 이윤석 SUB, MUL, CMP, BE, BNE 추가
     case OPCODE_SUB:
-        return new opSUB(src, dest, flag);
+        return new opSUB(src, dest, flag, res);
     case OPCODE_MUL:
-        return new opMUL(src, dest, flag);
+        return new opMUL(src, dest, flag, res);
     case OPCODE_CMP:
-        return new opCMP(src, dest, flag);
+        return new opCMP(src, dest, flag, res);
     case OPCODE_BE:
-        return new opBE(src, dest, flag);
+        return new opBE(src, dest, flag, res);
     case OPCODE_BNE:
-        return new opBNE(src, dest, flag);
+        return new opBNE(src, dest, flag, res);
 
     case OPCODE_JMP:
-        return new opJMP(src, dest, flag);
+        return new opJMP(src, dest, flag, res);
 
     default:
         std::cerr << "경고: 알 수 없는 Opcode " << std::hex << (int)opcode << std::endl;
