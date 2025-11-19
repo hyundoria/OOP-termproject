@@ -1,0 +1,93 @@
+airth 명령어 
+
+MOV R0, 250
+MOV R1, 10
+ADD R0, R1      ; 250 + 10 = 260 → R0=4, CF=1 예상
+PRINT R0
+PRINT CF
+PRINT OF
+
+MOV R0, 5
+ADD R0, 5       ; reg + imm
+PRINT R0
+ADD R0          ; single reg: 10+10=20
+PRINT R0
+
+SUB R0, 5       ; reg - imm: 20-5=15
+PRINT R0
+SUB R0, R0      ; 15-15=0
+PRINT R0
+PRINT ZF        ; 1 예상
+
+MOV R0, 20
+MOV R1, 20
+MUL R0, R1      ; 400 → 144, CF=1, OF=1 예상
+PRINT R0
+PRINT CF
+PRINT OF
+---------------------------------------------------------
+basic 명령어
+
+MOV R0, 5
+MOV R1, 10
+MOV R2, R0
+PRINT R0
+PRINT 99
+PRINT R2
+---------------------------------------------------------
+stack 명령어
+
+MOV R0, 7
+MOV R1, 9
+PUSH R0        ; R0(7)
+PUSH R1        ; R1(9)
+PUSH 5         ; immediate 5
+
+POP R2         ; 5
+POP R1         ; 9
+POP R0         ; 7
+
+PRINT R0
+PRINT R1
+PRINT R2
+---------------------------------------------------------
+branch 명령어
+
+; PC 0
+MOV R0, 10
+MOV R1, 10
+CMP R0, R1      ; zf = 1
+BE 6            ; zf==1 → 6으로 점프
+PRINT 1         ; (실행 X)
+PRINT 2         ; (실행 X)
+PRINT 100       ; (실행 O)
+
+; PC 7
+MOV R0, 5
+MOV R1, 9
+CMP R0, R1      ; zf = 0
+BNE 13          ; zf==0 → 13으로 점프
+PRINT 3         ; (실행 X)
+PRINT 4         ; (실행 X)
+PRINT 200       ; (실행 O)
+
+; PC 14
+MOV R0, 7
+MOV R1, 7
+CMP R0, R1      ; zf = 1
+BNE 20          ; zf==1 → 점프 안 함
+PRINT 130       ; (실행 O)
+PRINT 131       ; (실행 O)
+
+; PC 20
+PRINT 150       ; (실행 O)
+JMP 23          ; 무조건 점프
+PRINT 160       ; (실행 X)
+PRINT 170       ; (실행 O)
+
+; CMP 단일 오퍼랜드 모드 테스트
+MOV R0, 0
+CMP R0          ; flag = oneReg → R0 vs 0 → zf=1
+PRINT ZF
+CMP 5           ; flag = oneIMM → 0 vs 5 → 음수 → of=1
+PRINT OF
