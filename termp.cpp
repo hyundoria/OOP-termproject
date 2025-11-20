@@ -7,6 +7,9 @@
 #include <stdexcept> // std::runtime_error
 #include <algorithm> // for std::reverse if using C++23, or use byte swap intrinsic
 #include <bitset> // 오류나서 추가했습니다.
+#include <exception>
+
+
 uint32_t swap_endian(uint32_t val)
 {
     uint32_t b0 = (val & 0x000000FF) << 24;
@@ -24,6 +27,7 @@ const uint32_t FLAG_MASK = 0x03000000;
 // reserved에 대한 부분이 없어 추가했습니다. - 장윤상
 const uint32_t RESERVED_SHIFT = 16;
 const uint32_t RESERVED_MASK = 0x00FF0000;
+
 const uint32_t SRC_SHIFT = 8;
 const uint32_t SRC_MASK = 0x0000FF00;
 const uint32_t DEST_MASK = 0x000000FF;
@@ -180,15 +184,12 @@ public:
         // 0번지까지 꽉 찼다면 오버플로우
         if (sp == 0)
         {
-            std::cerr << "스택 오버플로우!\n";
+            throw std::runtime_error("스택 오버플로우");
             return;
         }
 
         stack[sp] = value; 
         sp--;              
-        
-        // [DEBUG]
-        // std::cout << "[DEBUG] PUSH " << (int)value << " at " << (int)(sp+1) << "\n";
     }
 
     unsigned char pop()
@@ -196,7 +197,7 @@ public:
         // sp가 255라면 스택이 비어있는 상태 (초기 상태로 돌아옴)
         if (sp == 255)
         {
-            std::cerr << "스택 언더플로우!\n";
+            throw std::runtime_error("스택 언더플로우");
             return 0;
         }
 
@@ -275,7 +276,7 @@ public:
         }
         else
         {
-            std::cerr << "PRINT 오류: 잘못된 Flag " << (int)flag << std::endl;
+            throw std::runtime_error("PRINT 오류: 잘못된 flag " + std::to_string((int)flag));
         }
 
         // C++은 unsigned char를 숫자가 아닌 '문자'로 출력하려 하므로 (int)로 캐스팅
@@ -288,12 +289,19 @@ public:
 };
 
 /*
-25.11.18 - 장윤상
+25.11.20 - 장윤상
 
 ! 만약 뭔가를 수정해도 결과가 반영되지 않는다면 컴파일이 안된것으로 터미널에 아래 명령어를 입력하시고 다시 해보시길 바랍니다
   g++ -std=c++17 termp.cpp -o termp
+! 디버그용 출력
+      std::cout << "CMD HEX: " << std::hex << command
+              << " OPCODE=" << std::bitset<6>(opcode)
+              << " [" << opName(opcode) << "]"
+              << " FLAG=" << std::bitset<2>(flag)
+              << " RSV=" << (int)res
+              << " SRC=" << (int)src
+              << " DEST=" << (int)dest << std::endl;
 
-! sp값 255로 수정하여 pop push에 약간의 변화 있습니다. 테스트케이스는 잘 돌아갑니다.
 */
 
 class opMOV : public Instruction
@@ -319,14 +327,13 @@ public:
             break;
         }
 
-        case 0b10: // 단일 Register (dest만 의미)
-
+        case 0b10: // 단일 Register
         case 0b11: // 단일 Immediate
-            std::cerr << "MOV 오류: 단일 오퍼랜드 모드는 지원 안 함." << std::endl;
-            break;
-
+            throw std::runtime_error("MOV 오류: 단일 오퍼랜드 모드는 지원 안 함.");
+            
         default:
-            std::cerr << "MOV 오류: 잘못된 flag " << (int)flag << std::endl;
+
+            throw std::runtime_error("MOV 오류: 잘못된 flag " + std::to_string((int)flag));
         }
 
         // 다음 명령어로 이동
@@ -366,24 +373,13 @@ public:
             break;
         }
 
-        case 0b10:
-        { // 단일 Register
-            unsigned char a = c.getRegisterValue(dest);
-            result = a + a;
-            c.setRegisterValue(dest, (unsigned char)result);
-            c.setFlagADD(a, a, result);
-            break;
-        }
+        case 0b10: // 단일 Register
+        case 0b11: // 단일 Immediate
+            throw std::runtime_error("MOV 오류: 단일 오퍼랜드 모드는 지원 안 함.");
+            
+        default:
 
-        case 0b11:
-        { // 단일 Immediate
-            unsigned char a = c.getRegisterValue(dest);
-            unsigned char b = dest; // 단일 Immediate는 dest 저장 방식
-            result = a + b;
-            c.setRegisterValue(dest, (unsigned char)result);
-            c.setFlagADD(a, b, result);
-            break;
-        }
+            throw std::runtime_error("MOV 오류: 잘못된 flag " + std::to_string((int)flag));
         }
 
         // 플래그는 필요하면 여기서 설정 가능(ZF, CF 등)
@@ -414,14 +410,10 @@ public:
         }
         else
         {
-            std::cerr << "PUSH 오류: 잘못된 flag " << (int)flag << ". (기대값: 2 또는 3)\n";
-            c.pc++;
-            return;
+            throw std::runtime_error("PUSH 오류: 잘못된 flag " + std::to_string((int)flag));
+            //c.pc++;
+            //return;
         }
-
-        // [DEBUG] PUSH value=... 로그를 여기서 찍으면 정확합니다.
-        // std::cout << "[DEBUG] PUSH value=" << (int)value << " -> ...\n";
-
         c.push(value); // 'stack' 배열에 value를 저장
         c.pc++;
     }
@@ -437,10 +429,10 @@ public:
     {
 
         if (flag != 0b10)
-        { // <--- ✅ 수정: '단일 Register' 플래그(2)인지 확인
-            std::cerr << "POP 오류: 잘못된 flag " << (int)flag << ". (기대값: 2)\n";
-            c.pc++;
-            return;
+        { 
+            throw std::runtime_error("POP 오류: 잘못된 flag " + std::to_string((int)flag));
+            //c.pc++;
+            //return;
         }
 
         unsigned char value = c.pop();    // 스택 top 꺼냄
@@ -482,24 +474,13 @@ public:
             break;
         }
 
-        case 0b10:
-        { // 단일 Register
-            unsigned char a = c.getRegisterValue(dest);
-            result = a - a;
-            c.setRegisterValue(dest, (unsigned char)result);
-            c.setFlagSUB(a, a, result);
-            break;
-        }
+        case 0b10: // 단일 Register
+        case 0b11: // 단일 Immediate
+            throw std::runtime_error("SUB 오류: 단일 오퍼랜드 모드는 지원 안 함.");
+            
+        default:
 
-        case 0b11:
-        { // 단일 Immediate
-            unsigned char a = c.getRegisterValue(dest);
-            unsigned char b = dest; // 단일 Immediate는 dest 저장 방식
-            result = a - b;
-            c.setRegisterValue(dest, (unsigned char)result);
-            c.setFlagSUB(a, b, result);
-            break;
-        }
+            throw std::runtime_error("SUB 오류: 잘못된 flag " + std::to_string((int)flag));
         }
 
         c.pc++;
@@ -536,24 +517,13 @@ public:
             break;
         }
 
-        case 0b10:
-        { // 단일 Register
-            unsigned char a = c.getRegisterValue(dest);
-            result = a * a;
-            c.setRegisterValue(dest, (unsigned char)result);
-            c.setFlagMUL(a, a, result);
-            break;
-        }
+        case 0b10: // 단일 Register
+        case 0b11: // 단일 Immediate
+            throw std::runtime_error("MUL 오류: 단일 오퍼랜드 모드는 지원 안 함.");
+            
+        default:
 
-        case 0b11:
-        { // 단일 Immediate
-            unsigned char a = c.getRegisterValue(dest);
-            unsigned char b = dest; // 단일 Immediate는 dest 저장 방식
-            result = a * b;
-            c.setRegisterValue(dest, (unsigned char)result);
-            c.setFlagMUL(a, b, result);
-            break;
-        }
+            throw std::runtime_error("MUL 오류: 잘못된 flag " + std::to_string((int)flag));
         }
         
         c.pc++;
@@ -571,22 +541,18 @@ public:
 
         // Read right operand (src) - determine using flag
         unsigned char right = 0;
-        if (flag == 0b00)
-        {
+        if (flag == 0b00){
             right = c.getRegisterValue(src);
         }
-        else if (flag == 0b01)
-        {
+        else if (flag == 0b01){
             right = src;
         }
         else
         {
-            if (flag == 0b10) // single register
-            {
+            if (flag == 0b10){ // single register
                 right = 0; // compare dest with 0
             }
-            else // 0b11 single value
-            {
+            else{ // 0b11 single value
                 right = dest;
                 left = 0;
             }
@@ -605,28 +571,23 @@ public:
     virtual void execute(VMContext &c) override
     {
         unsigned char target = 0;
-        if (flag == 0b10)
-        {
+        if (flag == 0b10){
             // single register operand
             target = c.getRegisterValue(dest);
         }
-        else if (flag == 0b11)
-        {
+        else if (flag == 0b11){
             // single immediate operand
             target = dest;
         }
-        else
-        {
-            std::cerr << "BE warning: unexpected flag " << std::bitset<2>(flag) << " - treating dest as immediate\n";
-            target = dest;
+        else{
+            throw std::runtime_error("BE 오류: 잘못된 flag " + std::to_string((int)flag));
+            //target = dest;
         }
 
-        if (c.zf == 1)
-        {
+        if (c.zf == 1){
             c.pc = target;
         }
-        else
-        {
+        else{
             c.pc++;
         }
     }
@@ -639,26 +600,21 @@ public:
     virtual void execute(VMContext &c) override
     {
         unsigned char target = 0;
-        if (flag == 0b10)
-        {
+        if (flag == 0b10){
             target = c.getRegisterValue(dest);
         }
-        else if (flag == 0b11)
-        {
+        else if (flag == 0b11){
             target = dest;
         }
-        else
-        {
-            std::cerr << "BNE warning: unexpected flag " << std::bitset<2>(flag) << " - treating dest as immediate\n";
-            target = dest;
+        else{
+            throw std::runtime_error("BNE 오류: 잘못된 flag " + std::to_string((int)flag));
+            //target = dest;
         }
 
-        if (c.zf == 0)
-        {
+        if (c.zf == 0){
             c.pc = target;
         }
-        else
-        {
+        else{
             c.pc++;
         }
     }
@@ -671,18 +627,15 @@ public:
     virtual void execute(VMContext& c) override
     {
         unsigned char target = 0;
-        if (flag == 0b10)
-        {
+        if (flag == 0b10){
             target = c.getRegisterValue(dest);
         }
-        else if (flag == 0b11)
-        {
+        else if (flag == 0b11){
             target = dest;
         }
-        else
-        {
-            std::cerr << "JMP warning: unexpected flag " << std::bitset<2>(flag) << " - treating dest as immediate\n";
-            target = dest; // flag가 잘못되더라도 경고후 dest를 target으로 pc 변경
+        else{
+            throw std::runtime_error("JMP 오류: 잘못된 flag " + std::to_string((int)flag));
+            //target = dest; // flag가 잘못되더라도 경고후 dest를 target으로 pc 변경
         }
 
         c.pc = target;
@@ -727,14 +680,6 @@ Instruction *VMContext::parseInstruction(uint32_t command)
     unsigned char src = (command & SRC_MASK) >> SRC_SHIFT;
     unsigned char dest = (command & DEST_MASK);
 
-    std::cout << "CMD HEX: " << std::hex << command
-              << " OPCODE=" << std::bitset<6>(opcode)
-              << " [" << opName(opcode) << "]"
-              << " FLAG=" << std::bitset<2>(flag)
-              << " RSV=" << (int)res
-              << " SRC=" << (int)src
-              << " DEST=" << (int)dest << std::endl;
-
     // Opcode에 따라 적절한 명령어 객체 생성
     switch (opcode)
     {
@@ -768,12 +713,11 @@ Instruction *VMContext::parseInstruction(uint32_t command)
         return new opBE(src, dest, flag, res);
     case OPCODE_BNE:
         return new opBNE(src, dest, flag, res);
-
     case OPCODE_JMP:
         return new opJMP(src, dest, flag, res);
 
     default:
-        std::cerr << "경고: 알 수 없는 Opcode " << std::hex << (int)opcode << std::endl;
+        throw std::runtime_error("알수 없는 opcode");
         return nullptr; // 알 수 없는 명령어는 무시
     }
 }
@@ -797,13 +741,11 @@ void VMContext::loadCode(const std::string &filename)
         // 빅엔디안으로 변환 후 32비트 명령어를 파싱하여 객체로 만듭니다.
         command = swap_endian(command);
         Instruction *inst = parseInstruction(command);
-        if (inst)
-        {
+        if (inst){
             // 4. 파싱된 명령어 객체를 'code' 벡터에 저장합니다.
             code.push_back(inst);
         }
-        else
-        {
+        else{
             throw std::runtime_error("알 수 없는 Opcode");
         }
     }
@@ -815,8 +757,7 @@ void VMContext::loadCode(const std::string &filename)
 void VMContext::runCode()
 {
     // pc(Program Counter)가 코드의 끝에 도달할 때까지 반복
-    while (pc < code.size())
-    {
+    while (pc < code.size()){
         // 1. 현재 pc가 가리키는 명령어 객체를 가져옴
         Instruction *currentInstruction = code[pc];
 
@@ -829,16 +770,14 @@ int main(int argc, char *argv[])
 {
 
     // 1. 파일 이름 입력 확인
-    if (argc < 2)
-    {
+    if (argc < 2){
         std::cerr << "오류: 파일이 입력되지 않았음" << std::endl;
         std::cerr << "사용법: " << argv[0] << " <filename.bin>" << std::endl;
         return 1;
     }
     std::string filename = argv[1];
 
-    try
-    {
+    try{
         // 2. 가상 머신 생성
         VMContext myVM;
 
@@ -848,8 +787,7 @@ int main(int argc, char *argv[])
         // 4. 코드 실행
         myVM.runCode();
     }
-    catch (const std::exception &e)
-    {
+    catch (const std::exception &e){
         std::cerr << e.what() << std::endl;
         return 1;
     }
