@@ -161,7 +161,7 @@ public:
             of = value;
             break;
         default:
-            std::cerr << "오류: 알 수 없는 레지스터 ID " << (int)regID << std::endl;
+            throw std::runtime_error("오류: 알 수 없는 레지스터 ID " + std::to_string((int)regID));
         }
     }
 
@@ -765,8 +765,7 @@ int main(int argc, char *argv[])
 
     // 1. 파일 이름 입력 확인
     if (argc < 2){
-        std::cerr << "오류: 파일이 입력되지 않았음" << std::endl;
-        std::cerr << "사용법: " << argv[0] << " <filename.bin>" << std::endl;
+        throw std::runtime_error("오류: 파일이 입력되지 않았음\n" "사용법: " + std::string(argv[0]) + " <filename.bin>");
         return 1;
     }
     std::string filename = argv[1];
