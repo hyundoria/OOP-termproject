@@ -549,13 +549,7 @@ public:
         }
         else
         {
-            if (flag == 0b10){ // single register
-                right = 0; // compare dest with 0
-            }
-            else{ // 0b11 single value
-                right = dest;
-                left = 0;
-            }
+            throw std::runtime_error("CMP 오류: 잘못된 flag " + std::to_string((int)flag));
         }
         int result = (int)left - (int)right;
         c.setFlagCMP(left, right, result);
