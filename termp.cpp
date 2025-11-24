@@ -161,7 +161,7 @@ public:
             of = value;
             break;
         default:
-            throw std::runtime_error("오류: 알 수 없는 레지스터 ID " + std::to_string((int)regID));
+            throw std::runtime_error("ERROR: UNKNOWN REGISTER ID " + std::to_string((int)regID));
         }
     }
 
@@ -184,7 +184,7 @@ public:
         // 0번지까지 꽉 찼다면 오버플로우
         if (sp == 0)
         {
-            throw std::runtime_error("스택 오버플로우");
+            throw std::runtime_error("ERROR: STACK OVERFLOW");
             return;
         }
 
@@ -197,7 +197,7 @@ public:
         // sp가 255라면 스택이 비어있는 상태 (초기 상태로 돌아옴)
         if (sp == 255)
         {
-            throw std::runtime_error("스택 언더플로우");
+            throw std::runtime_error("ERROR: STACK UNDERFLOW");
             return 0;
         }
 
@@ -276,7 +276,7 @@ public:
         }
         else
         {
-            throw std::runtime_error("PRINT 오류: 잘못된 flag " + std::to_string((int)flag));
+            throw std::runtime_error("PRINT ERROR: WRONG flag " + std::to_string((int)flag));
         }
 
         // C++은 unsigned char를 숫자가 아닌 '문자'로 출력하려 하므로 (int)로 캐스팅
@@ -329,11 +329,11 @@ public:
 
         case 0b10: // 단일 Register
         case 0b11: // 단일 Immediate
-            throw std::runtime_error("MOV 오류: 단일 오퍼랜드 모드는 지원 안 함.");
+            throw std::runtime_error("MOV ERROR: Single-operand mode is not supported..");
             
         default:
 
-            throw std::runtime_error("MOV 오류: 잘못된 flag " + std::to_string((int)flag));
+            throw std::runtime_error("MOV ERROR: WRONG flag " + std::to_string((int)flag));
         }
 
         // 다음 명령어로 이동
@@ -375,11 +375,11 @@ public:
 
         case 0b10: // 단일 Register
         case 0b11: // 단일 Immediate
-            throw std::runtime_error("MOV 오류: 단일 오퍼랜드 모드는 지원 안 함.");
+            throw std::runtime_error("MOV ERROR: Single-operand mode is not supported.");
             
         default:
 
-            throw std::runtime_error("MOV 오류: 잘못된 flag " + std::to_string((int)flag));
+            throw std::runtime_error("MOV ERROR: WRONG flag " + std::to_string((int)flag));
         }
 
         // 플래그는 필요하면 여기서 설정 가능(ZF, CF 등)
@@ -410,7 +410,7 @@ public:
         }
         else
         {
-            throw std::runtime_error("PUSH 오류: 잘못된 flag " + std::to_string((int)flag));
+            throw std::runtime_error("PUSH ERROR: WRONG flag " + std::to_string((int)flag));
             //c.pc++;
             //return;
         }
@@ -430,7 +430,7 @@ public:
 
         if (flag != 0b10)
         { 
-            throw std::runtime_error("POP 오류: 잘못된 flag " + std::to_string((int)flag));
+            throw std::runtime_error("POP ERROR: WRONG flag " + std::to_string((int)flag));
             //c.pc++;
             //return;
         }
@@ -476,11 +476,11 @@ public:
 
         case 0b10: // 단일 Register
         case 0b11: // 단일 Immediate
-            throw std::runtime_error("SUB 오류: 단일 오퍼랜드 모드는 지원 안 함.");
+            throw std::runtime_error("SUB ERROR: Single-operand mode is not supported.");
             
         default:
 
-            throw std::runtime_error("SUB 오류: 잘못된 flag " + std::to_string((int)flag));
+            throw std::runtime_error("SUB ERROR: WRONG flag " + std::to_string((int)flag));
         }
 
         c.pc++;
@@ -519,11 +519,11 @@ public:
 
         case 0b10: // 단일 Register
         case 0b11: // 단일 Immediate
-            throw std::runtime_error("MUL 오류: 단일 오퍼랜드 모드는 지원 안 함.");
+            throw std::runtime_error("MUL ERROR: Single-operand mode is not supported.");
             
         default:
 
-            throw std::runtime_error("MUL 오류: 잘못된 flag " + std::to_string((int)flag));
+            throw std::runtime_error("MUL ERROR: WRONG flag " + std::to_string((int)flag));
         }
         
         c.pc++;
@@ -549,7 +549,7 @@ public:
         }
         else
         {
-            throw std::runtime_error("CMP 오류: 잘못된 flag " + std::to_string((int)flag));
+            throw std::runtime_error("CMP ERROR: WRONG flag " + std::to_string((int)flag));
         }
         int result = (int)left - (int)right;
         c.setFlagCMP(left, right, result);
@@ -574,7 +574,7 @@ public:
             target = dest;
         }
         else{
-            throw std::runtime_error("BE 오류: 잘못된 flag " + std::to_string((int)flag));
+            throw std::runtime_error("BE ERROR: WRONG flag " + std::to_string((int)flag));
             //target = dest;
         }
 
@@ -601,7 +601,7 @@ public:
             target = dest;
         }
         else{
-            throw std::runtime_error("BNE 오류: 잘못된 flag " + std::to_string((int)flag));
+            throw std::runtime_error("BNE ERROR: WRONG flag " + std::to_string((int)flag));
             //target = dest;
         }
 
@@ -628,7 +628,7 @@ public:
             target = dest;
         }
         else{
-            throw std::runtime_error("JMP 오류: 잘못된 flag " + std::to_string((int)flag));
+            throw std::runtime_error("JMP ERROR: WRONG flag " + std::to_string((int)flag));
             //target = dest; // flag가 잘못되더라도 경고후 dest를 target으로 pc 변경
         }
 
@@ -711,7 +711,7 @@ Instruction *VMContext::parseInstruction(uint32_t command)
         return new opJMP(src, dest, flag, res);
 
     default:
-        throw std::runtime_error("알수 없는 opcode");
+        throw std::runtime_error("UNKNOWN OPCODE");
         return nullptr; // 알 수 없는 명령어는 무시
     }
 }
@@ -724,7 +724,7 @@ void VMContext::loadCode(const std::string &filename)
 
     if (!file.is_open())
     {
-        throw std::runtime_error("오류: " + filename + " 파일을 열 수 없습니다.");
+        throw std::runtime_error("ERROR: " + filename + " Cannot open file.");
     }
 
     uint32_t command;
@@ -740,7 +740,7 @@ void VMContext::loadCode(const std::string &filename)
             code.push_back(inst);
         }
         else{
-            throw std::runtime_error("알 수 없는 Opcode");
+            throw std::runtime_error("UNKNOWN OPCODE");
         }
     }
 
@@ -765,7 +765,7 @@ int main(int argc, char *argv[])
 
     // 1. 파일 이름 입력 확인
     if (argc < 2){
-        throw std::runtime_error("오류: 파일이 입력되지 않았음\n" "사용법: " + std::string(argv[0]) + " <filename.bin>");
+        throw std::runtime_error("ERROR: No file was provided.\n" "USAGE: " + std::string(argv[0]) + " <filename.bin>");
         return 1;
     }
     std::string filename = argv[1];
