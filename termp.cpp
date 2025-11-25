@@ -1,13 +1,14 @@
 #include <iostream>
-#include <fstream>
+#include <fstream> 
 #include <string>
-#include <cstdint>
-#include <iomanip>
-#include <vector>
-#include <stdexcept>
-#include <algorithm>
-#include <bitset>
+#include <cstdint>   
+#include <iomanip>   
+#include <vector>    
+#include <stdexcept> 
+#include <algorithm> 
+#include <bitset> 
 #include <exception>
+
 
 uint32_t swap_endian(uint32_t val)
 {
@@ -61,11 +62,10 @@ public:
     unsigned char flag;
     unsigned char res;
 
-    Instruction(unsigned char s, unsigned char d, unsigned char f, unsigned char r)
-        : src(s), dest(d), flag(f), res(r) {
-    }
+    Instruction(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : src(s), dest(d), flag(f), res(r) {}
 
     virtual void execute(VMContext& c) = 0;
+
     virtual ~Instruction() {}
 };
 
@@ -73,7 +73,9 @@ class VMContext
 {
 public:
     unsigned char r0, r1, r2, pc, sp, bp, zf, cf, of;
+
     std::vector<unsigned char> stack;
+
     std::vector<Instruction*> code;
 
     VMContext() : r0(0), r1(0), r2(0), pc(0), zf(0), cf(0), of(0), stack(256)
@@ -92,6 +94,7 @@ public:
 
     unsigned char getRegisterValue(unsigned char reg)
     {
+
         switch (reg)
         {
         case R0:
@@ -148,7 +151,7 @@ public:
             of = value;
             break;
         default:
-            std::cerr << "오류: 알 수 없는 레지스터 ID " << (int)regID << std::endl;
+            throw std::runtime_error("ERROR: UNKNOWN REGISTER ID " + std::to_string((int)regID));
         }
     }
 
@@ -168,8 +171,10 @@ public:
     {
         if (sp == 0)
         {
-            throw std::runtime_error("스택 오버플로우");
+            throw std::runtime_error("ERROR: STACK OVERFLOW");
+            return;
         }
+
         stack[sp] = value;
         sp--;
     }
@@ -178,7 +183,8 @@ public:
     {
         if (sp == 255)
         {
-            throw std::runtime_error("스택 언더플로우");
+            throw std::runtime_error("ERROR: STACK UNDERFLOW");
+            return 0;
         }
 
         sp++;
@@ -188,6 +194,7 @@ public:
     void setFlagADD(unsigned char a, unsigned char b, int result)
     {
         zf = of = cf = 0;
+
         zf = ((unsigned char)result == 0);
         cf = (result > 255);
         int8_t signedA = a;
@@ -200,6 +207,7 @@ public:
     void setFlagSUB(unsigned char a, unsigned char b, int result)
     {
         zf = of = cf = 0;
+
         zf = ((unsigned char)result == 0);
         cf = (a < b);
         int8_t signedA = a;
@@ -212,6 +220,7 @@ public:
     void setFlagMUL(unsigned char a, unsigned char b, int result)
     {
         zf = of = cf = 0;
+
         zf = ((unsigned char)result == 0);
         cf = (result > 255);
         of = (cf == 1);
@@ -220,12 +229,10 @@ public:
     void setFlagCMP(unsigned char a, unsigned char b, int result)
     {
         zf = of = cf = 0;
-        if (result == 0)
-            zf = 1;
-        else if (result > 0)
-            cf = 1;
-        else
-            of = 1;
+
+        if (result == 0) zf = 1;
+        else if (result > 0) cf = 1;
+        else of = 1;
     }
 
     Instruction* parseInstruction(uint32_t command);
@@ -236,12 +243,11 @@ public:
 class opPRINT : public Instruction
 {
 public:
-    opPRINT(unsigned char s, unsigned char d, unsigned char f, unsigned char r)
-        : Instruction(s, d, f, r) {
-    }
+    opPRINT(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : Instruction(s, d, f, r) {}
 
     virtual void execute(VMContext& c) override
     {
+
         unsigned char valueToPrint = 0;
 
         if (flag == 0b10)
@@ -254,10 +260,11 @@ public:
         }
         else
         {
-            throw std::runtime_error("PRINT 오류: 잘못된 flag " + std::to_string((int)flag));
+            throw std::runtime_error("PRINT ERROR: WRONG flag " + std::to_string((int)flag));
         }
 
         std::cout << std::dec << (int)valueToPrint << std::endl;
+
         c.pc++;
     }
 };
@@ -265,12 +272,11 @@ public:
 class opMOV : public Instruction
 {
 public:
-    opMOV(unsigned char s, unsigned char d, unsigned char f, unsigned char r)
-        : Instruction(s, d, f, r) {
-    }
+    opMOV(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : Instruction(s, d, f, r) {}
 
     virtual void execute(VMContext& c) override
     {
+
         switch (flag)
         {
         case 0b00:
@@ -288,10 +294,11 @@ public:
 
         case 0b10:
         case 0b11:
-            throw std::runtime_error("MOV 오류: 단일 오퍼랜드 모드 지원 안 함.");
+            throw std::runtime_error("MOV ERROR: Single-operand mode is not supported..");
 
         default:
-            throw std::runtime_error("MOV 오류: 잘못된 flag " + std::to_string((int)flag));
+
+            throw std::runtime_error("MOV ERROR: WRONG flag " + std::to_string((int)flag));
         }
 
         c.pc++;
@@ -301,12 +308,11 @@ public:
 class opADD : public Instruction
 {
 public:
-    opADD(unsigned char s, unsigned char d, unsigned char f, unsigned char r)
-        : Instruction(s, d, f, r) {
-    }
+    opADD(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : Instruction(s, d, f, r) {}
 
     virtual void execute(VMContext& c) override
     {
+
         int result = 0;
 
         switch (flag)
@@ -333,10 +339,11 @@ public:
 
         case 0b10:
         case 0b11:
-            throw std::runtime_error("ADD 오류: 단일 오퍼랜드 모드 지원 안 함.");
+            throw std::runtime_error("ADD ERROR: Single-operand mode is not supported.");
 
         default:
-            throw std::runtime_error("ADD 오류: 잘못된 flag " + std::to_string((int)flag));
+
+            throw std::runtime_error("ADD ERROR: WRONG flag " + std::to_string((int)flag));
         }
 
         c.pc++;
@@ -352,6 +359,7 @@ public:
 
     virtual void execute(VMContext& c) override
     {
+
         unsigned char value = 0;
 
         if (flag == 0b10)
@@ -364,9 +372,8 @@ public:
         }
         else
         {
-            throw std::runtime_error("PUSH 오류: 잘못된 flag " + std::to_string((int)flag));
+            throw std::runtime_error("PUSH ERROR: WRONG flag " + std::to_string((int)flag));
         }
-
         c.push(value);
         c.pc++;
     }
@@ -381,9 +388,10 @@ public:
 
     virtual void execute(VMContext& c) override
     {
+
         if (flag != 0b10)
         {
-            throw std::runtime_error("POP 오류: 잘못된 flag " + std::to_string((int)flag));
+            throw std::runtime_error("POP ERROR: WRONG flag " + std::to_string((int)flag));
         }
 
         unsigned char value = c.pop();
@@ -396,9 +404,7 @@ public:
 class opSUB : public Instruction
 {
 public:
-    opSUB(unsigned char s, unsigned char d, unsigned char f, unsigned char r)
-        : Instruction(s, d, f, r) {
-    }
+    opSUB(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : Instruction(s, d, f, r) {}
 
     virtual void execute(VMContext& c) override
     {
@@ -428,10 +434,11 @@ public:
 
         case 0b10:
         case 0b11:
-            throw std::runtime_error("SUB 오류: 단일 오퍼랜드 모드 지원 안 함.");
+            throw std::runtime_error("SUB ERROR: Single-operand mode is not supported.");
 
         default:
-            throw std::runtime_error("SUB 오류: 잘못된 flag " + std::to_string((int)flag));
+
+            throw std::runtime_error("SUB ERROR: WRONG flag " + std::to_string((int)flag));
         }
 
         c.pc++;
@@ -441,10 +448,7 @@ public:
 class opMUL : public Instruction
 {
 public:
-    opMUL(unsigned char s, unsigned char d, unsigned char f, unsigned char r)
-        : Instruction(s, d, f, r) {
-    }
-
+    opMUL(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : Instruction(s, d, f, r) {}
     virtual void execute(VMContext& c) override
     {
         int result = 0;
@@ -473,10 +477,11 @@ public:
 
         case 0b10:
         case 0b11:
-            throw std::runtime_error("MUL 오류: 단일 오퍼랜드 모드 지원 안 함.");
+            throw std::runtime_error("MUL ERROR: Single-operand mode is not supported.");
 
         default:
-            throw std::runtime_error("MUL 오류: 잘못된 flag " + std::to_string((int)flag));
+
+            throw std::runtime_error("MUL ERROR: WRONG flag " + std::to_string((int)flag));
         }
 
         c.pc++;
@@ -486,28 +491,22 @@ public:
 class opCMP : public Instruction
 {
 public:
-    opCMP(unsigned char s, unsigned char d, unsigned char f, unsigned char r)
-        : Instruction(s, d, f, r) {
-    }
-
+    opCMP(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : Instruction(s, d, f, r) {}
     virtual void execute(VMContext& c) override
     {
         unsigned char left = c.getRegisterValue(dest);
-        unsigned char right = 0;
 
-        if (flag == 0b00)
-        {
+        unsigned char right = 0;
+        if (flag == 0b00) {
             right = c.getRegisterValue(src);
         }
-        else if (flag == 0b01)
-        {
+        else if (flag == 0b01) {
             right = src;
         }
         else
         {
-            throw std::runtime_error("CMP 오류: 잘못된 flag " + std::to_string((int)flag));
+            throw std::runtime_error("CMP ERROR: WRONG flag " + std::to_string((int)flag));
         }
-
         int result = (int)left - (int)right;
         c.setFlagCMP(left, right, result);
 
@@ -518,33 +517,24 @@ public:
 class opBE : public Instruction
 {
 public:
-    opBE(unsigned char s, unsigned char d, unsigned char f, unsigned char r)
-        : Instruction(s, d, f, r) {
-    }
-
+    opBE(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : Instruction(s, d, f, r) {}
     virtual void execute(VMContext& c) override
     {
         unsigned char target = 0;
-
-        if (flag == 0b10)
-        {
+        if (flag == 0b10) {
             target = c.getRegisterValue(dest);
         }
-        else if (flag == 0b11)
-        {
+        else if (flag == 0b11) {
             target = dest;
         }
-        else
-        {
-            throw std::runtime_error("BE 오류: 잘못된 flag " + std::to_string((int)flag));
+        else {
+            throw std::runtime_error("BE ERROR: WRONG flag " + std::to_string((int)flag));
         }
 
-        if (c.zf == 1)
-        {
+        if (c.zf == 1) {
             c.pc = target;
         }
-        else
-        {
+        else {
             c.pc++;
         }
     }
@@ -553,33 +543,24 @@ public:
 class opBNE : public Instruction
 {
 public:
-    opBNE(unsigned char s, unsigned char d, unsigned char f, unsigned char r)
-        : Instruction(s, d, f, r) {
-    }
-
+    opBNE(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : Instruction(s, d, f, r) {}
     virtual void execute(VMContext& c) override
     {
         unsigned char target = 0;
-
-        if (flag == 0b10)
-        {
+        if (flag == 0b10) {
             target = c.getRegisterValue(dest);
         }
-        else if (flag == 0b11)
-        {
+        else if (flag == 0b11) {
             target = dest;
         }
-        else
-        {
-            throw std::runtime_error("BNE 오류: 잘못된 flag " + std::to_string((int)flag));
+        else {
+            throw std::runtime_error("BNE ERROR: WRONG flag " + std::to_string((int)flag));
         }
 
-        if (c.zf == 0)
-        {
+        if (c.zf == 0) {
             c.pc = target;
         }
-        else
-        {
+        else {
             c.pc++;
         }
     }
@@ -588,25 +569,18 @@ public:
 class opJMP : public Instruction
 {
 public:
-    opJMP(unsigned char s, unsigned char d, unsigned char f, unsigned char r)
-        : Instruction(s, d, f, r) {
-    }
-
+    opJMP(unsigned char s, unsigned char d, unsigned char f, unsigned char r) : Instruction(s, d, f, r) {}
     virtual void execute(VMContext& c) override
     {
         unsigned char target = 0;
-
-        if (flag == 0b10)
-        {
+        if (flag == 0b10) {
             target = c.getRegisterValue(dest);
         }
-        else if (flag == 0b11)
-        {
+        else if (flag == 0b11) {
             target = dest;
         }
-        else
-        {
-            throw std::runtime_error("JMP 오류: 잘못된 flag " + std::to_string((int)flag));
+        else {
+            throw std::runtime_error("JMP ERROR: WRONG flag " + std::to_string((int)flag));
         }
 
         c.pc = target;
@@ -650,16 +624,22 @@ Instruction* VMContext::parseInstruction(uint32_t command)
 
     switch (opcode)
     {
+
     case OPCODE_PRINT:
         return new opPRINT(src, dest, flag, res);
+
     case OPCODE_MOV:
         return new opMOV(src, dest, flag, res);
+
     case OPCODE_ADD:
         return new opADD(src, dest, flag, res);
+
     case OPCODE_POP:
         return new opPOP(src, dest, flag, res);
+
     case OPCODE_PUSH:
         return new opPUSH(src, dest, flag, res);
+
     case OPCODE_SUB:
         return new opSUB(src, dest, flag, res);
     case OPCODE_MUL:
@@ -674,7 +654,8 @@ Instruction* VMContext::parseInstruction(uint32_t command)
         return new opJMP(src, dest, flag, res);
 
     default:
-        throw std::runtime_error("알수 없는 opcode");
+        throw std::runtime_error("UNKNOWN OPCODE");
+        return nullptr;
     }
 }
 
@@ -684,21 +665,20 @@ void VMContext::loadCode(const std::string& filename)
 
     if (!file.is_open())
     {
-        throw std::runtime_error("오류: " + filename + " 파일을 열 수 없습니다.");
+        throw std::runtime_error("ERROR: " + filename + " Cannot open file.");
     }
 
     uint32_t command;
     while (file.read(reinterpret_cast<char*>(&command), sizeof(command)))
     {
+
         command = swap_endian(command);
         Instruction* inst = parseInstruction(command);
-        if (inst)
-        {
+        if (inst) {
             code.push_back(inst);
         }
-        else
-        {
-            throw std::runtime_error("알 수 없는 Opcode");
+        else {
+            throw std::runtime_error("UNKNOWN OPCODE");
         }
     }
 
@@ -707,31 +687,30 @@ void VMContext::loadCode(const std::string& filename)
 
 void VMContext::runCode()
 {
-    while (pc < code.size())
-    {
+    while (pc < code.size()) {
         Instruction* currentInstruction = code[pc];
+
         currentInstruction->execute(*this);
     }
 }
 
 int main(int argc, char* argv[])
 {
-    if (argc < 2)
-    {
-        std::cerr << "오류: 파일이 입력되지 않았음" << std::endl;
-        std::cerr << "사용법: " << argv[0] << " <filename.bin>" << std::endl;
+
+    if (argc < 2) {
+        std::cerr << "ERROR: No file was provided.\n" << "USAGE: " << argv[0] << " <filename.bin>" << std::endl;
         return 1;
     }
     std::string filename = argv[1];
 
-    try
-    {
+    try {
         VMContext myVM;
+
         myVM.loadCode(filename);
+
         myVM.runCode();
     }
-    catch (const std::exception& e)
-    {
+    catch (const std::exception& e) {
         std::cerr << e.what() << std::endl;
         return 1;
     }
